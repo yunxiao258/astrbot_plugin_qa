@@ -6,7 +6,7 @@
 - 答案支持 [img]URL[/img] 图片标记，回复时自动发送图片
 - 命中统计持久化，`/问答 统计` 查看热门问答排行
 - 支持 `/问答 导出` 与 `/问答 导入 <JSON>` 批量迁移问答库
-- 数据持久化到 plugin_data 目录，损坏时自动重置，不影响运行
+- 数据通过 StarTools.get_data_dir() 持久化到 data/plugin_data/astrbot_plugin_qa/，损坏时自动重置，不影响运行
 """
 
 import difflib
@@ -29,7 +29,7 @@ try:
 except ImportError:
     from hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
 
-PLUGIN_VERSION = "1.3.0"
+PLUGIN_VERSION = "1.3.1"
 
 # 消息监听装饰器：不同 AstrBot 版本 API 不同，统一为监听所有消息
 if hasattr(filter, "on_message"):
@@ -67,6 +67,7 @@ class QaPlugin(Star):
                     "plugin_data",
                     PLUGIN_NAME,
                 )
+            # 仅只读迁移历史旧版数据至 StarTools.get_data_dir()（data/plugin_data/<plugin_name>），所有写入均严格位于标准数据目录
             _legacy_dir = os.path.join(
                 os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                 "plugin_data",

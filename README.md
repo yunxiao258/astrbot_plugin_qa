@@ -50,7 +50,7 @@ AstrBot 插件：自定义问答，关键词自动回复。发送 `/问答` 维�
 
 ## 数据持久化
 
-问答数据与命中统计保存于 AstrBot 的 `plugin_data/astrbot_plugin_qa/qa_data.json`（结构 `{"data": {...}, "stats": {...}}`）。
+问答数据与命中统计通过 `StarTools.get_data_dir()` 保存于 AstrBot 的 `data/plugin_data/astrbot_plugin_qa/qa_data.json`（结构 `{"data": {...}, "stats": {...}}`）。
 数据文件损坏或格式异常时会自动重置为空库，不影响插件运行。
 
 ## 兼容性
