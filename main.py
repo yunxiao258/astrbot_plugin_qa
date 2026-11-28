@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """AstrBot 自定义问答插件：关键词自动回复。
 
 - 通过 `/问答 添加 <问题> = <答案>` 维护问答库（默认按会话/群隔离，可全局共享）
@@ -19,17 +18,19 @@ import time
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import filter
 from astrbot.api.message_components import Image, Plain
-from astrbot.api.star import Context, Star, StarTools, register
+from astrbot.api.star import Context, Star, StarTools
 
 PLUGIN_NAME = "astrbot_plugin_qa"
 PLUGIN_AUTHOR = "云晓"
-PLUGIN_DESC = "自定义问答：关键词自动回复（正则/模糊匹配、图片回复、命中统计、导入导出）"
+PLUGIN_DESC = (
+    "自定义问答：关键词自动回复（正则/模糊匹配、图片回复、命中统计、导入导出）"
+)
 try:
     from .hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
 except ImportError:
     from hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
 
-PLUGIN_VERSION = "1.3.1"
+PLUGIN_VERSION = "1.3.2"
 
 # 消息监听装饰器：不同 AstrBot 版本 API 不同，统一为监听所有消息
 if hasattr(filter, "on_message"):
@@ -47,12 +48,13 @@ IMG_TAG = re.compile(r"\[img\](https?://[^\s\[\]]+)\[/img\]", re.IGNORECASE)
 EXPORT_MAX_CHARS = 3000
 
 
-@register(PLUGIN_NAME, PLUGIN_AUTHOR, PLUGIN_DESC, PLUGIN_VERSION)
 class QaPlugin(Star):
     HUB_PROTOCOL_VERSION = HUB_PROTOCOL_VERSION
     """自定义问答：关键词自动回复"""
 
-    def __init__(self, context: Context, config: AstrBotConfig = None, data_dir: str = None):
+    def __init__(
+        self, context: Context, config: AstrBotConfig = None, data_dir: str = None
+    ):
         super().__init__(context)
         self.config = config or {}
         # 数据目录：优先使用 AstrBot 官方 StarTools.get_data_dir()，测试可注入临时目录
@@ -60,10 +62,14 @@ class QaPlugin(Star):
             self.data_dir = os.path.abspath(data_dir)
         else:
             try:
-                self.data_dir = os.path.abspath(str(StarTools.get_data_dir(PLUGIN_NAME)))
+                self.data_dir = os.path.abspath(
+                    str(StarTools.get_data_dir(PLUGIN_NAME))
+                )
             except Exception:
                 self.data_dir = os.path.join(
-                    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                    os.path.dirname(
+                        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                    ),
                     "plugin_data",
                     PLUGIN_NAME,
                 )
@@ -73,12 +79,19 @@ class QaPlugin(Star):
                 "plugin_data",
                 PLUGIN_NAME,
             )
-            if os.path.isdir(_legacy_dir) and os.path.abspath(_legacy_dir) != self.data_dir:
+            if (
+                os.path.isdir(_legacy_dir)
+                and os.path.abspath(_legacy_dir) != self.data_dir
+            ):
                 import shutil
+
                 os.makedirs(self.data_dir, exist_ok=True)
                 try:
                     for _fn in os.listdir(_legacy_dir):
-                        _sp, _dp = os.path.join(_legacy_dir, _fn), os.path.join(self.data_dir, _fn)
+                        _sp, _dp = (
+                            os.path.join(_legacy_dir, _fn),
+                            os.path.join(self.data_dir, _fn),
+                        )
                         if os.path.isfile(_sp) and not os.path.exists(_dp):
                             shutil.copy2(_sp, _dp)
                 except Exception:
@@ -179,17 +192,20 @@ class QaPlugin(Star):
                         and isinstance(it.get("q"), str)
                         and isinstance(it.get("a"), str)
                     ):
-                        cleaned.append({
-                            "id": it.get("id", 0),
-                            "q": it["q"],
-                            "a": it["a"],
-                        })
+                        cleaned.append(
+                            {
+                                "id": it.get("id", 0),
+                                "q": it["q"],
+                                "a": it["a"],
+                            }
+                        )
                 if cleaned:
                     self._data[str(key)] = cleaned
             stats = raw.get("stats", {})
             if isinstance(stats, dict):
                 self._stats = {
-                    str(k): int(v) for k, v in stats.items()
+                    str(k): int(v)
+                    for k, v in stats.items()
                     if isinstance(v, (int, float)) and v >= 0
                 }
         except (json.JSONDecodeError, OSError, TypeError, ValueError) as e:
@@ -220,7 +236,12 @@ class QaPlugin(Star):
         ck = f"{session_key}|{item_id}"
         self._stats[ck] = self._stats.get(ck, 0) + 1
         self._save()
-        emit_hub_event(PLUGIN_NAME, "qa.matched", {"umo": session_key, "item_id": item_id}, self.context)
+        emit_hub_event(
+            PLUGIN_NAME,
+            "qa.matched",
+            {"umo": session_key, "item_id": item_id},
+            self.context,
+        )
 
     # ========== 核心逻辑 ==========
 
@@ -324,7 +345,7 @@ class QaPlugin(Star):
         components = []
         last = 0
         for m in IMG_TAG.finditer(answer):
-            text_before = answer[last:m.start()]
+            text_before = answer[last : m.start()]
             if text_before.strip():
                 components.append(Plain(text_before))
             try:
@@ -381,7 +402,9 @@ class QaPlugin(Star):
         q = q.strip()
         a = a.strip()
         if not q or not a:
-            return event.chain_result([Plain("❌ 问题和答案都不能为空，用法: /问答 添加 <问题> = <答案>")])
+            return event.chain_result(
+                [Plain("❌ 问题和答案都不能为空，用法: /问答 添加 <问题> = <答案>")]
+            )
         min_len = self._cfg_int("qa_min_length", 2)
         if len(q) < min_len:
             return event.chain_result([Plain(f"❌ 问题太短，至少 {min_len} 个字符")])
@@ -390,11 +413,18 @@ class QaPlugin(Star):
         # 每会话问答上限
         max_items = self._cfg_int("qa_max_per_session", 100)
         if len(items) >= max_items:
-            return event.chain_result([Plain(f"❌ 当前会话问答已达上限（{max_items} 条），请先删除再添加")])
+            return event.chain_result(
+                [Plain(f"❌ 当前会话问答已达上限（{max_items} 条），请先删除再添加")]
+            )
         new_id = max([it["id"] for it in items], default=0) + 1
         items.append({"id": new_id, "q": q, "a": a})
         self._save()
-        emit_hub_event(PLUGIN_NAME, "qa.added", {"umo": key, "id": new_id, "question": q, "answer": a}, self.context)
+        emit_hub_event(
+            PLUGIN_NAME,
+            "qa.added",
+            {"umo": key, "id": new_id, "question": q, "answer": a},
+            self.context,
+        )
         return event.chain_result([Plain(f"✅ 已添加问答 #{new_id}：{q} => {a}")])
 
     async def _cmd_del(self, event, args: str) -> None:
@@ -402,7 +432,9 @@ class QaPlugin(Star):
         if not self._check_manage_permission(event):
             return event.chain_result([Plain(self._deny())])
         if not args.isdigit():
-            return event.chain_result([Plain("❌ 用法: /问答 删 <编号>（编号可通过 /问答 列表 查看）")])
+            return event.chain_result(
+                [Plain("❌ 用法: /问答 删 <编号>（编号可通过 /问答 列表 查看）")]
+            )
         idx = int(args)
         key = self._session_key(event)
         items = self._data.get(key, [])
@@ -418,7 +450,13 @@ class QaPlugin(Star):
         key = self._session_key(event)
         items = self._data.get(key, [])
         if not items:
-            return event.chain_result([Plain("📭 当前会话还没有任何问答，用 /问答 添加 <问题> = <答案> 添加吧")])
+            return event.chain_result(
+                [
+                    Plain(
+                        "📭 当前会话还没有任何问答，用 /问答 添加 <问题> = <答案> 添加吧"
+                    )
+                ]
+            )
         lines = [f"📋 当前会话问答（共 {len(items)} 条）"]
         for it in items:
             lines.append(f"{it['id']}. {it['q']} => {it['a']}")
@@ -448,7 +486,7 @@ class QaPlugin(Star):
             if not ck.startswith(prefix):
                 continue
             try:
-                qid = int(ck[len(prefix):])
+                qid = int(ck[len(prefix) :])
             except ValueError:
                 continue
             it = id_map.get(qid)
@@ -456,7 +494,11 @@ class QaPlugin(Star):
                 rows.append((cnt, it))
         if not rows:
             return event.chain_result(
-                [Plain("📊 当前会话还没有命中记录。问答被触发后会自动统计，稍后再来看看吧")]
+                [
+                    Plain(
+                        "📊 当前会话还没有命中记录。问答被触发后会自动统计，稍后再来看看吧"
+                    )
+                ]
             )
         rows.sort(key=lambda x: -x[0])
         lines = [f"📊 当前会话问答命中排行（共 {len(rows)} 条有记录）"]
@@ -480,12 +522,14 @@ class QaPlugin(Star):
             ensure_ascii=False,
         )
         if len(payload) > EXPORT_MAX_CHARS:
-            return event.chain_result([
-                Plain(
-                    f"❌ 问答库过大（{len(items)} 条，{len(payload)} 字符），"
-                    "无法直接发送文本。请减少条数后重试"
-                )
-            ])
+            return event.chain_result(
+                [
+                    Plain(
+                        f"❌ 问答库过大（{len(items)} 条，{len(payload)} 字符），"
+                        "无法直接发送文本。请减少条数后重试"
+                    )
+                ]
+            )
         text = f"📤 导出成功（{len(items)} 条）。复制下方内容，用 /问答 导入 <JSON> 迁移：\n{payload}"
         return event.chain_result([Plain(text)])
 
@@ -495,13 +539,17 @@ class QaPlugin(Star):
             return event.chain_result([Plain(self._deny())])
         raw = args.strip()
         if not raw:
-            return event.chain_result([Plain("❌ 用法: /问答 导入 <JSON>（JSON 可通过 /问答 导出 获取）")])
+            return event.chain_result(
+                [Plain("❌ 用法: /问答 导入 <JSON>（JSON 可通过 /问答 导出 获取）")]
+            )
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError as e:
             return event.chain_result([Plain(f"❌ JSON 解析失败: {e}")])
         if not isinstance(parsed, list):
-            return event.chain_result([Plain("❌ 格式错误：应为数组，如 [{\"q\": \"问题\", \"a\": \"答案\"}]")])
+            return event.chain_result(
+                [Plain('❌ 格式错误：应为数组，如 [{"q": "问题", "a": "答案"}]')]
+            )
         min_len = self._cfg_int("qa_min_length", 2)
         key = self._session_key(event)
         items = self._data.setdefault(key, [])
@@ -562,7 +610,11 @@ class QaPlugin(Star):
         return {
             "version": PLUGIN_VERSION,
             "status": "online",
-            "metrics": {"会话数": len(self._data), "问答总数": total_qa, "累计命中": total_hits},
+            "metrics": {
+                "会话数": len(self._data),
+                "问答总数": total_qa,
+                "累计命中": total_hits,
+            },
             "actions": ["list_qa", "add_qa"],
         }
 
@@ -571,8 +623,19 @@ class QaPlugin(Star):
         if action == "list_qa":
             umo = str(p.get("umo", "")).strip()
             if umo:
-                return {"ok": True, "data": {"umo": umo, "items": list(self._data.get(umo, []))}}
-            return {"ok": True, "data": {"sessions": len(self._data), "total": sum(len(v) for v in self._data.values() if isinstance(v, list))}}
+                return {
+                    "ok": True,
+                    "data": {"umo": umo, "items": list(self._data.get(umo, []))},
+                }
+            return {
+                "ok": True,
+                "data": {
+                    "sessions": len(self._data),
+                    "total": sum(
+                        len(v) for v in self._data.values() if isinstance(v, list)
+                    ),
+                },
+            }
         if action == "add_qa":
             umo = str(p.get("umo", "__global__")).strip() or "__global__"
             q = str(p.get("question", "")).strip()

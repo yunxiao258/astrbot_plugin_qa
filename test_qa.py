@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """astrbot_plugin_qa 插件单元测试：添加/删除/列表/清空、会话隔离、匹配模式、
 多条命中 first/random、冷却防刷、指令自身不触发、机器人消息不触发、
 管理员权限、上限拒绝、配置脏值防御、数据损坏重置。"""
@@ -14,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from astrbot_plugin_qa.main import QaPlugin  # noqa: E402
+from astrbot_plugin_qa.main import QaPlugin
 
 
 class FakeSession:
@@ -65,7 +64,6 @@ class FakeEvent:
 
     async def send(self, chain):
         self.sent.append(chain)
-        return None
 
 
 def make_plugin(config=None, **kwargs):
@@ -292,7 +290,9 @@ class TestNoSelfTrigger(unittest.TestCase):
         r = run(self.plugin.on_msg(FakeEvent("你好", sender_id="bot1", self_id="bot1")))
         self.assertIsNone(r)
         # 普通用户消息正常触发
-        r = run(self.plugin.on_msg(FakeEvent("你好", sender_id="user1", self_id="bot1")))
+        r = run(
+            self.plugin.on_msg(FakeEvent("你好", sender_id="user1", self_id="bot1"))
+        )
         self.assertEqual(r[0].text, "你好呀")
 
     def test_qa_enable_off(self):
@@ -412,15 +412,19 @@ class TestCorruptedData(unittest.TestCase):
     def test_bad_item_filtered(self):
         tmp = tempfile.mkdtemp(prefix="qa_test_corrupt_")
         with open(os.path.join(tmp, "qa_data.json"), "w", encoding="utf-8") as f:
-            json.dump({
-                "data": {
-                    "default:GroupMessage:123": [
-                        {"id": 1, "q": "好问题", "a": "好答案"},
-                        {"id": 2, "q": "缺答案"},
-                        "garbage",
-                    ]
-                }
-            }, f, ensure_ascii=False)
+            json.dump(
+                {
+                    "data": {
+                        "default:GroupMessage:123": [
+                            {"id": 1, "q": "好问题", "a": "好答案"},
+                            {"id": 2, "q": "缺答案"},
+                            "garbage",
+                        ]
+                    }
+                },
+                f,
+                ensure_ascii=False,
+            )
         plugin = QaPlugin(None, {}, data_dir=tmp)
         items = plugin._data.get("default:GroupMessage:123", [])
         self.assertEqual(len(items), 1)

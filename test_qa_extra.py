@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """astrbot_plugin_qa 新功能测试：正则/模糊匹配、图片回复、命中统计、导入导出。"""
 
 import asyncio
@@ -10,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from astrbot_plugin_qa.main import QaPlugin  # noqa: E402
+from astrbot_plugin_qa.main import QaPlugin
 
 
 class FakeSession:
@@ -126,7 +125,9 @@ class TestFuzzyMode(unittest.TestCase):
 class TestImageReply(unittest.TestCase):
     def test_img_tag_parsed(self):
         plugin, _ = make_plugin()
-        run(add_qa(plugin, admin_ev(), "看图", "[img]https://example.com/cat.png[/img]"))
+        run(
+            add_qa(plugin, admin_ev(), "看图", "[img]https://example.com/cat.png[/img]")
+        )
         r = run(plugin.on_msg(FakeEvent("给我看图")))
         self.assertIsNotNone(r)
         kinds = [type(c).__name__ for c in r]
@@ -134,7 +135,14 @@ class TestImageReply(unittest.TestCase):
 
     def test_img_and_text_mixed(self):
         plugin, _ = make_plugin()
-        run(add_qa(plugin, admin_ev(), "教程", "看这里 [img]https://example.com/t.jpg[/img] 学会了吗"))
+        run(
+            add_qa(
+                plugin,
+                admin_ev(),
+                "教程",
+                "看这里 [img]https://example.com/t.jpg[/img] 学会了吗",
+            )
+        )
         r = run(plugin.on_msg(FakeEvent("发一下教程")))
         texts = "".join(c.text for c in r if type(c).__name__ == "Plain")
         self.assertIn("看这里", texts)
@@ -150,6 +158,7 @@ class TestImageReply(unittest.TestCase):
 
     def test_bad_url_fallback_to_text(self):
         from astrbot_plugin_qa.main import QaPlugin as QP
+
         comps = QP._build_reply("[img]not-a-valid-url[/img]")
         # 非法 URL 降级为原文文本，不抛异常
         joined = "".join(getattr(c, "text", "") for c in comps)
@@ -172,9 +181,7 @@ class TestHitStats(unittest.TestCase):
         run(plugin.on_msg(FakeEvent("持久化问题")))
         # 重新加载，统计应还在
         plugin2 = QaPlugin(None, {}, data_dir=tmp)
-        self.assertGreaterEqual(
-            plugin2._stats.get("default:GroupMessage:123|1", 0), 1
-        )
+        self.assertGreaterEqual(plugin2._stats.get("default:GroupMessage:123|1", 0), 1)
 
     def test_stats_command_top(self):
         plugin, tmp = make_plugin({"qa_cooldown_seconds": 0})
@@ -219,7 +226,10 @@ class TestExportImport(unittest.TestCase):
     def test_import_success(self):
         plugin, _ = make_plugin()
         payload = json.dumps(
-            [{"q": "导入问题A", "a": "导入答案A"}, {"q": "导入问题B", "a": "导入答案B"}],
+            [
+                {"q": "导入问题A", "a": "导入答案A"},
+                {"q": "导入问题B", "a": "导入答案B"},
+            ],
             ensure_ascii=False,
         )
         r = run(plugin.qa_command(admin_ev(f"/问答 导入 {payload}")))
@@ -241,8 +251,12 @@ class TestExportImport(unittest.TestCase):
     def test_import_skip_invalid(self):
         plugin, _ = make_plugin()
         payload = json.dumps(
-            [{"q": "", "a": "空问题"}, {"q": "缺答案"}, "garbage",
-             {"q": "有效问题", "a": "有效答案"}],
+            [
+                {"q": "", "a": "空问题"},
+                {"q": "缺答案"},
+                "garbage",
+                {"q": "有效问题", "a": "有效答案"},
+            ],
             ensure_ascii=False,
         )
         r = run(plugin.qa_command(admin_ev(f"/问答 导入 {payload}")))
@@ -261,7 +275,9 @@ class TestExportImport(unittest.TestCase):
 
     def test_import_requires_permission(self):
         plugin, _ = make_plugin()
-        payload = json.dumps([{"q": "无权限问题", "a": "无权限答案"}], ensure_ascii=False)
+        payload = json.dumps(
+            [{"q": "无权限问题", "a": "无权限答案"}], ensure_ascii=False
+        )
         r = run(plugin.qa_command(FakeEvent(f"/问答 导入 {payload}", role="member")))
         self.assertIn("没有权限", r[0].text)
 
